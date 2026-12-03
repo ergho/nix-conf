@@ -24,8 +24,8 @@
   sops.secrets.wireless = {
     sopsFile = ../secrets.yaml;
     neededForUsers = true;
-    owner = config.users.users.wpa_sppluicant.name;
-    group = config.users.users.wpa_sppluicant.group;
+    owner = config.users.users.wpa_supplicant.name;
+    group = config.users.users.wpa_supplicant.group;
   };
 
   #environment.etc."${secretPath}" = {
