@@ -1,5 +1,4 @@
 {
-  host,
   lib,
   config,
   ...
@@ -9,16 +8,16 @@
     enable = true;
     settings =
       let
-        isDesktop = ''[ "${host}" = "desktop" ]'';
-        isLaptop = ''[ "${host}" = "laptop" ]'';
-        isLocked = "pgrep hyprlock";
-        isDischarging = "grep Discharging /sys/class/power_supply/BAT{0,1}/status -q";
+
+        dpms = action: "hyprctl eval 'require(\"dpms_guard\").${action}()'";
+        isLocked = "pgrep -x hyprlock";
+        hyprlock = lib.getExe config.programs.hyprlock.package;
       in
       {
         general = {
-          after_sleep_cmd = "hyprctl dispatch dpms on";
           before_sleep_cmd = "loginctl lock-session";
-          lock_cmd = "if ! ${isLocked}; then ${lib.getExe config.programs.hyprlock.package} --grace 5; fi";
+          lock_cmd = "if ! ${isLocked}; then ${hyprlock}; fi";
+          after_sleep_cmd = dpms "enable";
           inhibit_sleep = 3; # Wait for lock before suspend
         };
         listener = [
@@ -30,46 +29,26 @@
           }
           {
             timeout = 50;
-            on-timeout = "brightnessctl set 50%-";
+            on-timeout = "brightnessctl set 25%- -n 1";
           }
           {
             timeout = 120;
-            on-timeout = "brightnessctl set 50%-";
-          }
-          # if laptop
-          {
-            timeout = 300;
-            on-timeout = "if ${isLaptop}; then loginctl lock-session; fi";
-          }
-          {
-            timeout = 330;
-            on-timeout = "if ${isLaptop}; then hyprctl dispatch dpms off; fi";
-            on-resume = "hyprctl dispatch dpms on";
-          }
-          # if desktop
-          {
-            timeout = 600;
-            on-timeout = "if ${isDesktop}; then loginctl lock-session; fi";
-          }
-          {
-            timeout = 630;
-            on-timeout = "if ${isDesktop}; then hyprctl dispatch dpms off; fi";
-            on-resume = "hyprctl dispatch dpms on";
+            on-timeout = "brightnessctl set 50%- -n 1";
           }
           # if locked
           {
-            timeout = 45;
-            on-timeout = "if ${isLocked}; then brightnessctl set 75%-; fi";
+            timeout = 180;
+            on-timeout = "if  ! ${isLocked}; then ${hyprlock} --grace 5; fi";
           }
           {
-            timeout = 60;
-            on-timeout = "if ${isLocked}; then hyprctl dispatch dpms off; fi";
-            on-resume = "hyprctl dispatch dpms on";
+            timeout = 240;
+            on-timeout = dpms "disable";
+            on-resume = dpms "enable";
           }
           # If discharging
           {
             timeout = 900;
-            on-timeout = "if ${isDischarging}; then systemctl suspend; fi";
+            on-timeout = "systemd-analyze condition ConditionACPower=false && systemctl suspend";
           }
         ];
       };
